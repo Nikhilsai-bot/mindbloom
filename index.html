@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MindBloom — Mental Health Journal</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg:       #0E1117;
+      --surface:  #161B25;
+      --surface2: #1D2435;
+      --border:   rgba(255,255,255,0.07);
+      --border2:  rgba(255,255,255,0.13);
+      --green:    #5DBB8A;
+      --green-dim:#3A7A5B;
+      --green-glow: rgba(93,187,138,0.18);
+      --gold:     #C9A96E;
+      --rose:     #D98B8B;
+      --lavender: #9B8DC8;
+      --text:     #E8E4DC;
+      --text-2:   #9A9DA8;
+      --text-3:   #5A5D68;
+      --radius:   16px;
+      --radius-sm:10px;
+      --sidebar:  260px;
+      --transition: 0.28s cubic-bezier(0.4,0,0.2,1);
+    }
+
+    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Jost', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ─────────── SIDEBAR ─────────── */
+    .sidebar {
+      position: fixed; top:0; left:0;
+      width: var(--sidebar); height:100vh;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      padding: 36px 20px 28px;
+      z-index: 200;
+      backdrop-filter: blur(12px);
+    }
+
+    .logo {
+      display: flex; align-items: center; gap: 12px;
+      margin-bottom: 48px; padding: 0 8px;
+    }
+    .logo-mark {
+      width: 40px; height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--green), #3D9B6B);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 20px rgba(93,187,138,0.3);
+    }
+    .logo-mark svg { width:20px; height:20px; fill:white; }
+    .logo-name {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 22px; font-weight: 500;
+      letter-spacing: 0.02em;
+      color: var(--text);
+    }
+
+    .nav { display:flex; flex-direction:column; gap:2px; flex:1; }
+    .nav-item {
+      display: flex; align-items: center; gap: 13px;
+      padding: 13px 16px;
+      border-radius: var(--radius-sm);
+      border: none; background: none;
+      font-family: 'Jost', sans-serif;
+      font-size: 14px; font-weight: 500;
+      letter-spacing: 0.02em;
+      color: var(--text-2);
+      cursor: pointer;
+      transition: all var(--transition);
+      text-align: left; width:100%;
+      position: relative;
+    }
+    .nav-item .nav-icon {
+      width: 34px; height: 34px;
+      border-radius: 9px;
+      background: transparent;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+      transition: background var(--transition);
+      flex-shrink: 0;
+    }
+    .nav-item:hover { color: var(--text); }
+    .nav-item:hover .nav-icon { background: var(--surface2); }
+    .nav-item.active { color: var(--green); }
+    .nav-item.active .nav-icon {
+      background: var(--green-glow);
+      box-shadow: 0 0 0 1px rgba(93,187,138,0.2);
+    }
+    .nav-item.active::before {
+      content:'';
+      position: absolute; left:0; top:25%; bottom:25%;
+      width: 3px; border-radius: 2px;
+      background: var(--green);
+    }
+
+    .sidebar-bottom {
+      margin-top: auto;
+      background: linear-gradient(135deg, rgba(93,187,138,0.12), rgba(93,187,138,0.04));
+      border: 1px solid rgba(93,187,138,0.2);
+      border-radius: var(--radius);
+      padding: 20px;
+      text-align: center;
+    }
+    .streak-flame { font-size: 28px; margin-bottom: 6px; }
+    .streak-count {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 40px; font-weight: 600;
+      color: var(--green); line-height: 1;
+    }
+    .streak-label { font-size: 11px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-2); margin-top: 4px; }
+
+    /* ─────────── MAIN ─────────── */
+    .main {
+      margin-left: var(--sidebar);
+      padding: 48px 52px;
+      min-height: 100vh;
+    }
+
+    .page { display:none; }
+    .page.active { display:block; }
+
+    /* ─── Page Header ─── */
+    .page-header { margin-bottom: 40px; }
+    .page-header h1 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 46px; font-weight: 400;
+      line-height: 1.1; letter-spacing: -0.01em;
+      color: var(--text);
+    }
+    .page-header p {
+      margin-top: 8px; font-size: 14px;
+      color: var(--text-2); font-weight: 400;
+      letter-spacing: 0.02em;
+    }
+
+    /* ─── Cards ─── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 32px;
+    }
+    .card-sm {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
+
+    /* ─── Section Label ─── */
+    .section-label {
+      font-size: 10px; font-weight: 600;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--text-3); margin-bottom: 18px;
+    }
+    .section-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 22px; font-weight: 400;
+      color: var(--text); margin-bottom: 20px;
+    }
+
+    /* ─── HOME: Quote ─── */
+    .quote-card {
+      position: relative; overflow: hidden;
+      background: linear-gradient(135deg, rgba(201,169,110,0.1), rgba(201,169,110,0.04));
+      border: 1px solid rgba(201,169,110,0.2);
+      border-radius: var(--radius);
+      padding: 32px 40px 32px 36px;
+      margin-bottom: 20px;
+    }
+    .quote-mark {
+      position: absolute; top: -8px; left: 24px;
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 110px; line-height: 1;
+      color: rgba(201,169,110,0.15);
+      pointer-events: none;
+    }
+    .quote-text {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 22px; font-style: italic;
+      font-weight: 400; line-height: 1.55;
+      color: var(--gold); position: relative;
+    }
+    .quote-author {
+      margin-top: 12px; font-size: 12px;
+      font-weight: 500; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--text-3);
+      position: relative;
+    }
+
+    /* ─── HOME: Stat Cards ─── */
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      position: relative; overflow: hidden;
+    }
+    .stat-card::after {
+      content:'';
+      position: absolute; inset: 0;
+      background: radial-gradient(circle at 80% 20%, rgba(93,187,138,0.04), transparent 60%);
+      pointer-events: none;
+    }
+    .stat-label { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); margin-bottom: 12px; }
+    .stat-value {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 44px; font-weight: 400; line-height: 1;
+      color: var(--text);
+    }
+    .stat-sub { font-size: 12px; color: var(--text-2); margin-top: 6px; }
+
+    /* ─── Latest entry on home ─── */
+    .latest-card {
+      margin-top: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 32px;
+    }
+
+    /* ─── CHECK-IN ─── */
+    .date-badge {
+      display: inline-block;
+      font-size: 11px; font-weight: 600;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--text-3);
+      margin-bottom: 28px;
+    }
+
+    .mood-grid { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 32px; }
+    .mood-btn {
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      padding: 16px 14px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      cursor: pointer; transition: all var(--transition);
+      font-size: 30px; min-width: 86px;
+      flex: 1;
+    }
+    .mood-btn span {
+      font-size: 11px; font-weight: 500;
+      letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--text-3); transition: color var(--transition);
+    }
+    .mood-btn:hover {
+      border-color: rgba(93,187,138,0.4);
+      background: rgba(93,187,138,0.06);
+      transform: translateY(-3px);
+    }
+    .mood-btn.selected {
+      border-color: var(--green);
+      background: rgba(93,187,138,0.1);
+      box-shadow: 0 0 0 1px rgba(93,187,138,0.25), 0 8px 32px rgba(93,187,138,0.15);
+    }
+    .mood-btn.selected span { color: var(--green); }
+
+    /* Sliders */
+    .slider-group { margin-bottom: 22px; }
+    .slider-row {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px;
+    }
+    .slider-name { font-size: 13px; font-weight: 500; color: var(--text-2); }
+    .slider-value {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 20px; font-weight: 500; color: var(--green);
+      min-width: 36px; text-align: right;
+    }
+    input[type=range] {
+      width: 100%; height: 4px;
+      -webkit-appearance: none; appearance: none;
+      background: var(--surface2);
+      border-radius: 2px; outline: none;
+      cursor: pointer;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 3px rgba(93,187,138,0.2), 0 2px 8px rgba(93,187,138,0.4);
+      cursor: pointer;
+      transition: box-shadow var(--transition);
+    }
+    input[type=range]:hover::-webkit-slider-thumb {
+      box-shadow: 0 0 0 5px rgba(93,187,138,0.2), 0 4px 16px rgba(93,187,138,0.4);
+    }
+
+    /* Journal textarea */
+    .journal-area {
+      width: 100%; min-height: 140px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 18px 20px;
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 18px; font-weight: 400; line-height: 1.75;
+      color: var(--text);
+      background: var(--surface2);
+      resize: vertical; outline: none;
+      transition: border-color var(--transition);
+      margin-bottom: 24px;
+      caret-color: var(--green);
+    }
+    .journal-area::placeholder { color: var(--text-3); }
+    .journal-area:focus { border-color: rgba(93,187,138,0.5); }
+
+    /* Tags */
+    .tags-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 28px; }
+    .tag-chip {
+      padding: 7px 15px;
+      border-radius: 100px;
+      border: 1px solid var(--border);
+      font-size: 12px; font-weight: 500;
+      letter-spacing: 0.04em;
+      cursor: pointer; background: var(--surface2);
+      color: var(--text-2); transition: all var(--transition);
+    }
+    .tag-chip:hover { border-color: rgba(93,187,138,0.4); color: var(--green); }
+    .tag-chip.selected {
+      background: rgba(93,187,138,0.12);
+      border-color: rgba(93,187,138,0.5);
+      color: var(--green);
+    }
+
+    /* Buttons */
+    .btn-primary {
+      background: var(--green);
+      color: #0E1117; border: none;
+      padding: 14px 36px;
+      border-radius: 100px;
+      font-family: 'Jost', sans-serif;
+      font-size: 14px; font-weight: 600;
+      letter-spacing: 0.04em;
+      cursor: pointer; transition: all var(--transition);
+      box-shadow: 0 4px 20px rgba(93,187,138,0.3);
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 30px rgba(93,187,138,0.45);
+    }
+    .btn-primary:active { transform: translateY(0); }
+
+    .btn-ghost {
+      background: none; color: var(--rose); border: none;
+      cursor: pointer; font-size: 12px; font-weight: 500;
+      padding: 5px 10px; border-radius: 6px;
+      transition: background var(--transition);
+      font-family: 'Jost', sans-serif;
+    }
+    .btn-ghost:hover { background: rgba(217,139,139,0.12); }
+
+    /* ─── HISTORY ─── */
+    .entry-list { display: flex; flex-direction: column; gap: 12px; }
+    .entry-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 28px;
+      display: flex; align-items: flex-start; gap: 20px;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+    .entry-card:hover {
+      border-color: var(--border2);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+    }
+    .entry-emoji { font-size: 36px; flex-shrink: 0; margin-top: 2px; }
+    .entry-body { flex:1; min-width: 0; }
+    .entry-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+    .entry-date { font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
+    .entry-mood-pill {
+      font-size: 10px; font-weight: 600;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      padding: 3px 10px; border-radius: 100px;
+      background: rgba(93,187,138,0.12); color: var(--green);
+    }
+    .entry-pill {
+      font-size: 11px; font-weight: 400;
+      padding: 3px 10px; border-radius: 100px;
+      background: var(--surface2); color: var(--text-2);
+    }
+    .entry-text {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 17px; font-weight: 400; line-height: 1.65;
+      color: var(--text-2); margin-bottom: 10px;
+    }
+    .entry-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+    .entry-tag-badge {
+      font-size: 11px; padding: 3px 10px;
+      background: var(--surface2); border-radius: 100px;
+      color: var(--text-3);
+    }
+    .entry-actions { display: flex; align-items: flex-start; padding-top: 2px; }
+
+    /* ─── Empty State ─── */
+    .empty-state {
+      text-align: center; padding: 72px 20px;
+      color: var(--text-3);
+    }
+    .empty-icon { font-size: 48px; margin-bottom: 20px; opacity: 0.5; }
+    .empty-state p { font-size: 14px; font-weight: 400; letter-spacing: 0.03em; }
+
+    /* ─── Charts ─── */
+    .chart-wrap { position: relative; height: 240px; }
+
+    /* ─── Toast ─── */
+    .toast {
+      position: fixed; bottom: 36px; right: 36px;
+      background: var(--surface2);
+      border: 1px solid var(--border2);
+      color: var(--text); padding: 14px 24px;
+      border-radius: 100px; font-size: 13px; font-weight: 500;
+      box-shadow: 0 16px 48px rgba(0,0,0,0.5);
+      transform: translateY(80px); opacity: 0;
+      transition: all 0.38s cubic-bezier(0.34,1.56,0.64,1);
+      z-index: 999; white-space: nowrap;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); flex-shrink:0; }
+
+    /* ─── MOBILE NAV ─── */
+    .mobile-nav {
+      display: none;
+      position: fixed; bottom: 0; left:0; right:0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 10px 0 env(safe-area-inset-bottom, 10px);
+      z-index: 200;
+    }
+    .mobile-nav-inner { display: flex; justify-content: space-around; }
+    .mobile-nav-item {
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      padding: 6px 16px; border: none; background: none;
+      font-family: 'Jost', sans-serif;
+      font-size: 10px; font-weight: 500; letter-spacing: 0.06em;
+      text-transform: uppercase; color: var(--text-3);
+      cursor: pointer; transition: color var(--transition);
+    }
+    .mobile-nav-item .m-icon { font-size: 22px; }
+    .mobile-nav-item.active { color: var(--green); }
+
+    /* ─── ANIMATIONS ─── */
+    @keyframes fadeUp {
+      from { opacity:0; transform: translateY(20px); }
+      to   { opacity:1; transform: translateY(0); }
+    }
+    @keyframes fadeIn {
+      from { opacity:0; }
+      to   { opacity:1; }
+    }
+    .page.active > * {
+      animation: fadeUp 0.4s ease both;
+    }
+    .page.active > *:nth-child(1) { animation-delay: 0s; }
+    .page.active > *:nth-child(2) { animation-delay: 0.06s; }
+    .page.active > *:nth-child(3) { animation-delay: 0.12s; }
+    .page.active > *:nth-child(4) { animation-delay: 0.18s; }
+    .page.active > *:nth-child(5) { animation-delay: 0.24s; }
+
+    /* ─── DIVIDER ─── */
+    .divider {
+      height: 1px; background: var(--border);
+      margin: 28px 0;
+    }
+
+    /* ─── Responsive ─── */
+    @media (max-width: 960px) {
+      :root { --sidebar: 220px; }
+      .main { padding: 36px 32px; }
+    }
+    @media (max-width: 700px) {
+      .sidebar { display: none; }
+      .mobile-nav { display: block; }
+      .main { margin-left: 0; padding: 28px 20px 90px; }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .page-header h1 { font-size: 36px; }
+      .mood-btn { min-width: 60px; padding: 14px 8px; }
+    }
+
+    /* ─────────── AUTH OVERLAY ─────────── */
+    #auth-overlay {
+      position: fixed; inset: 0; z-index: 1000;
+      background: var(--bg);
+      display: flex; align-items: center; justify-content: center;
+      padding: 24px;
+    }
+
+    /* animated blobs */
+    #auth-overlay::before, #auth-overlay::after {
+      content: '';
+      position: absolute; border-radius: 50%;
+      filter: blur(80px); pointer-events: none; opacity: 0.18;
+    }
+    #auth-overlay::before {
+      width: 480px; height: 480px;
+      background: radial-gradient(circle, var(--green), transparent 70%);
+      top: -100px; left: -80px;
+      animation: blobDrift1 18s ease-in-out infinite alternate;
+    }
+    #auth-overlay::after {
+      width: 380px; height: 380px;
+      background: radial-gradient(circle, var(--lavender), transparent 70%);
+      bottom: -80px; right: -60px;
+      animation: blobDrift2 22s ease-in-out infinite alternate;
+    }
+    @keyframes blobDrift1 {
+      from { transform: translate(0,0) scale(1); }
+      to   { transform: translate(60px, 80px) scale(1.15); }
+    }
+    @keyframes blobDrift2 {
+      from { transform: translate(0,0) scale(1); }
+      to   { transform: translate(-50px, -60px) scale(1.1); }
+    }
+
+    .auth-card {
+      position: relative; z-index: 1;
+      width: 100%; max-width: 440px;
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-radius: 24px;
+      padding: 48px 44px;
+      box-shadow: 0 40px 100px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.04) inset;
+      animation: authCardIn 0.55s cubic-bezier(0.22,1,0.36,1) both;
+    }
+    @keyframes authCardIn {
+      from { opacity: 0; transform: translateY(28px) scale(0.97); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .auth-logo {
+      display: flex; align-items: center; gap: 12px;
+      margin-bottom: 36px;
+    }
+    .auth-logo-mark {
+      width: 44px; height: 44px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--green), #3D9B6B);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 6px 24px rgba(93,187,138,0.35);
+    }
+    .auth-logo-mark svg { width: 22px; height: 22px; fill: white; }
+    .auth-logo-name {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 24px; font-weight: 500;
+      letter-spacing: 0.02em; color: var(--text);
+    }
+
+    .auth-heading {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 34px; font-weight: 400;
+      line-height: 1.15; color: var(--text);
+      margin-bottom: 6px;
+    }
+    .auth-sub {
+      font-size: 13px; color: var(--text-2);
+      font-weight: 400; letter-spacing: 0.02em;
+      margin-bottom: 32px;
+    }
+
+    .auth-field { margin-bottom: 16px; }
+    .auth-label {
+      display: block;
+      font-size: 11px; font-weight: 600;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--text-3); margin-bottom: 8px;
+    }
+    .auth-input {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      font-family: 'Jost', sans-serif;
+      font-size: 14px; font-weight: 400;
+      color: var(--text); outline: none;
+      transition: border-color 0.22s ease, box-shadow 0.22s ease;
+      caret-color: var(--green);
+    }
+    .auth-input::placeholder { color: var(--text-3); }
+    .auth-input:focus {
+      border-color: rgba(93,187,138,0.6);
+      box-shadow: 0 0 0 3px rgba(93,187,138,0.1);
+    }
+
+    .auth-error {
+      font-size: 12px; color: var(--rose);
+      margin-top: 4px; margin-bottom: 0;
+      min-height: 18px;
+      font-weight: 400;
+    }
+
+    .auth-btn {
+      width: 100%;
+      background: var(--green);
+      color: #0E1117; border: none;
+      padding: 15px 36px;
+      border-radius: 100px;
+      font-family: 'Jost', sans-serif;
+      font-size: 14px; font-weight: 600;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: all 0.24s ease;
+      box-shadow: 0 4px 24px rgba(93,187,138,0.32);
+      margin-top: 8px;
+      position: relative; overflow: hidden;
+    }
+    .auth-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 32px rgba(93,187,138,0.48);
+    }
+    .auth-btn:active { transform: translateY(0); }
+    .auth-btn.loading { pointer-events: none; opacity: 0.7; }
+
+    .auth-divider {
+      display: flex; align-items: center; gap: 14px;
+      margin: 24px 0;
+    }
+    .auth-divider::before, .auth-divider::after {
+      content: ''; flex: 1; height: 1px; background: var(--border);
+    }
+    .auth-divider span {
+      font-size: 11px; font-weight: 500;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--text-3);
+    }
+
+    .auth-switch {
+      text-align: center; margin-top: 24px;
+      font-size: 13px; color: var(--text-2);
+    }
+    .auth-switch-btn {
+      background: none; border: none;
+      color: var(--green); cursor: pointer;
+      font-family: 'Jost', sans-serif;
+      font-size: 13px; font-weight: 500;
+      text-decoration: underline; text-decoration-color: rgba(93,187,138,0.4);
+      transition: text-decoration-color 0.2s;
+      padding: 0;
+    }
+    .auth-switch-btn:hover { text-decoration-color: var(--green); }
+
+    .auth-user-pill {
+      display: flex; align-items: center; gap: 10px;
+      padding: 0 8px;
+    }
+    .auth-avatar {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--green), var(--lavender));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 600; color: #0E1117;
+      flex-shrink: 0;
+    }
+    .auth-user-info { flex: 1; min-width: 0; }
+    .auth-user-name {
+      font-size: 13px; font-weight: 500;
+      color: var(--text); white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+    .auth-user-email {
+      font-size: 11px; color: var(--text-3);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .auth-logout-btn {
+      background: none; border: none;
+      color: var(--text-3); cursor: pointer;
+      font-size: 12px; padding: 4px 8px;
+      border-radius: 6px;
+      font-family: 'Jost', sans-serif;
+      transition: color 0.2s, background 0.2s;
+    }
+    .auth-logout-btn:hover { color: var(--rose); background: rgba(217,139,139,0.1); }
+
+    /* hide app until logged in */
+    body.auth-wall .sidebar,
+    body.auth-wall .main,
+    body.auth-wall .mobile-nav,
+    body.auth-wall .toast { display: none !important; }
+  </style>
+</head>
+<body class="auth-wall">
+
+<!-- ═══ AUTH OVERLAY ═══ -->
+<div id="auth-overlay">
+  <div class="auth-card">
+
+    <!-- Logo -->
+    <div class="auth-logo">
+      <div class="auth-logo-mark">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 2C9 2 7 4 7 7c0 2.5 1.5 4.5 3.5 5.5C8.5 13.5 7 16 7 18.5c0 1.9 1.6 3.5 5 3.5s5-1.6 5-3.5c0-2.5-1.5-5-3.5-6C15.5 11.5 17 9.5 17 7c0-3-2-5-5-5z" opacity="0.9"/>
+        </svg>
+      </div>
+      <span class="auth-logo-name">MindBloom</span>
+    </div>
+
+    <!-- Login Panel -->
+    <div id="auth-login-panel">
+      <div class="auth-heading">Welcome back</div>
+      <div class="auth-sub">Sign in to continue your journey</div>
+
+      <div class="auth-field">
+        <label class="auth-label" for="login-email">Email</label>
+        <input class="auth-input" id="login-email" type="email" placeholder="you@example.com" autocomplete="email" />
+      </div>
+      <div class="auth-field">
+        <label class="auth-label" for="login-password">Password</label>
+        <input class="auth-input" id="login-password" type="password" placeholder="Enter your password" autocomplete="current-password" />
+      </div>
+      <p class="auth-error" id="login-error"></p>
+
+      <button class="auth-btn" id="login-btn" onclick="handleLogin()">Sign In</button>
+
+      <div class="auth-switch">
+        Don't have an account?
+        <button class="auth-switch-btn" onclick="showPanel('signup')">Create one</button>
+      </div>
+    </div>
+
+    <!-- Sign Up Panel -->
+    <div id="auth-signup-panel" style="display:none">
+      <div class="auth-heading">Begin your journey</div>
+      <div class="auth-sub">Create your private, secure space</div>
+
+      <div class="auth-field">
+        <label class="auth-label" for="signup-name">Your Name</label>
+        <input class="auth-input" id="signup-name" type="text" placeholder="How should we greet you?" autocomplete="name" />
+      </div>
+      <div class="auth-field">
+        <label class="auth-label" for="signup-email">Email</label>
+        <input class="auth-input" id="signup-email" type="email" placeholder="you@example.com" autocomplete="email" />
+      </div>
+      <div class="auth-field">
+        <label class="auth-label" for="signup-password">Password</label>
+        <input class="auth-input" id="signup-password" type="password" placeholder="At least 6 characters" autocomplete="new-password" />
+      </div>
+      <p class="auth-error" id="signup-error"></p>
+
+      <button class="auth-btn" id="signup-btn" onclick="handleSignup()">Create Account</button>
+
+      <div class="auth-switch">
+        Already have an account?
+        <button class="auth-switch-btn" onclick="showPanel('login')">Sign in</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══ SIDEBAR ═══ -->
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-mark">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 2C9 2 7 4 7 7c0 2.5 1.5 4.5 3.5 5.5C8.5 13.5 7 16 7 18.5c0 1.9 1.6 3.5 5 3.5s5-1.6 5-3.5c0-2.5-1.5-5-3.5-6C15.5 11.5 17 9.5 17 7c0-3-2-5-5-5z" opacity="0.9"/>
+      </svg>
+    </div>
+    <span class="logo-name">MindBloom</span>
+  </div>
+
+  <nav class="nav">
+    <button class="nav-item active" onclick="navigate('home')">
+      <span class="nav-icon">⬡</span> Dashboard
+    </button>
+    <button class="nav-item" onclick="navigate('checkin')">
+      <span class="nav-icon">✦</span> Check-In
+    </button>
+    <button class="nav-item" onclick="navigate('history')">
+      <span class="nav-icon">◈</span> Journal
+    </button>
+    <button class="nav-item" onclick="navigate('insights')">
+      <span class="nav-icon">◎</span> Insights
+    </button>
+  </nav>
+
+  <!-- User pill -->
+  <div class="auth-user-pill" id="sidebar-user" style="margin-bottom:16px; margin-top:20px;">
+    <div class="auth-avatar" id="sidebar-avatar">?</div>
+    <div class="auth-user-info">
+      <div class="auth-user-name" id="sidebar-name">—</div>
+      <div class="auth-user-email" id="sidebar-email">—</div>
+    </div>
+    <button class="auth-logout-btn" onclick="handleLogout()" title="Sign out">↩</button>
+  </div>
+
+  <div class="sidebar-bottom">
+    <div class="streak-flame">🔥</div>
+    <div class="streak-count" id="streak-display">0</div>
+    <div class="streak-label">Day Streak</div>
+  </div>
+</aside>
+
+<!-- ═══ MAIN CONTENT ═══ -->
+<main class="main">
+
+  <!-- ── HOME ── -->
+  <section class="page active" id="page-home">
+    <div class="page-header">
+      <h1 id="greeting">Good evening</h1>
+      <p id="today-date">Loading...</p>
+    </div>
+
+    <div class="quote-card">
+      <div class="quote-mark">"</div>
+      <div class="quote-text" id="quote-text">Loading…</div>
+      <div class="quote-author" id="quote-author"></div>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:20px;">
+      <div class="stat-card">
+        <div class="stat-label">Total Entries</div>
+        <div class="stat-value" id="stat-entries">0</div>
+        <div class="stat-sub">entries logged</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Avg. Mood</div>
+        <div class="stat-value" id="stat-avg-mood">—</div>
+        <div class="stat-sub">this week</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Streak</div>
+        <div class="stat-value" id="stat-streak">0</div>
+        <div class="stat-sub">days in a row</div>
+      </div>
+    </div>
+
+    <div class="latest-card">
+      <div class="section-label">Latest Entry</div>
+      <div id="latest-entry-wrap"></div>
+    </div>
+  </section>
+
+  <!-- ── CHECK-IN ── -->
+  <section class="page" id="page-checkin">
+    <div class="page-header">
+      <h1>Daily Check-In</h1>
+      <p>A moment of honest reflection</p>
+    </div>
+
+    <div class="card">
+      <div class="date-badge" id="checkin-date"></div>
+
+      <div class="section-label">How are you feeling?</div>
+      <div class="mood-grid">
+        <button class="mood-btn" data-mood="5" onclick="selectMood(this)">😄<span>Amazing</span></button>
+        <button class="mood-btn" data-mood="4" onclick="selectMood(this)">🙂<span>Good</span></button>
+        <button class="mood-btn" data-mood="3" onclick="selectMood(this)">😐<span>Okay</span></button>
+        <button class="mood-btn" data-mood="2" onclick="selectMood(this)">😔<span>Low</span></button>
+        <button class="mood-btn" data-mood="1" onclick="selectMood(this)">😞<span>Awful</span></button>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="section-label">Energy & Stress</div>
+      <div class="slider-group">
+        <div class="slider-row">
+          <span class="slider-name">Energy</span>
+          <span class="slider-value" id="energy-val">5</span>
+        </div>
+        <input type="range" min="1" max="10" value="5" id="energy-slider" oninput="document.getElementById('energy-val').textContent=this.value">
+      </div>
+      <div class="slider-group" style="margin-bottom:0">
+        <div class="slider-row">
+          <span class="slider-name">Stress</span>
+          <span class="slider-value" id="stress-val">5</span>
+        </div>
+        <input type="range" min="1" max="10" value="5" id="stress-slider" oninput="document.getElementById('stress-val').textContent=this.value">
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="section-label">Journal Entry</div>
+      <textarea class="journal-area" id="journal-input" placeholder="Write anything on your mind… what happened today, what you're grateful for, how you really feel."></textarea>
+
+      <div class="section-label">Tags</div>
+      <div class="tags-row" id="tags-row">
+        <div class="tag-chip" onclick="toggleTag(this)">😴 Sleep</div>
+        <div class="tag-chip" onclick="toggleTag(this)">🏃 Exercise</div>
+        <div class="tag-chip" onclick="toggleTag(this)">🧘 Meditation</div>
+        <div class="tag-chip" onclick="toggleTag(this)">👥 Social</div>
+        <div class="tag-chip" onclick="toggleTag(this)">💼 Work</div>
+        <div class="tag-chip" onclick="toggleTag(this)">📚 Study</div>
+        <div class="tag-chip" onclick="toggleTag(this)">🎵 Music</div>
+        <div class="tag-chip" onclick="toggleTag(this)">🍃 Nature</div>
+        <div class="tag-chip" onclick="toggleTag(this)">🍕 Food</div>
+        <div class="tag-chip" onclick="toggleTag(this)">💤 Tired</div>
+      </div>
+
+      <button class="btn-primary" onclick="saveEntry()">Save Entry</button>
+    </div>
+  </section>
+
+  <!-- ── HISTORY ── -->
+  <section class="page" id="page-history">
+    <div class="page-header">
+      <h1>My Journal</h1>
+      <p>Your journey, beautifully recorded</p>
+    </div>
+    <div class="entry-list" id="entry-list"></div>
+  </section>
+
+  <!-- ── INSIGHTS ── -->
+  <section class="page" id="page-insights">
+    <div class="page-header">
+      <h1>Insights</h1>
+      <p>Understand your patterns over time</p>
+    </div>
+    <div class="grid-2" style="margin-bottom:20px;">
+      <div class="card">
+        <div class="section-label">Mood — Last 7 Days</div>
+        <div class="chart-wrap"><canvas id="moodChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="section-label">Energy & Stress</div>
+        <div class="chart-wrap"><canvas id="energyChart"></canvas></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="section-label">Most Used Tags</div>
+      <div class="chart-wrap" style="height:200px;"><canvas id="tagChart"></canvas></div>
+    </div>
+  </section>
+
+</main>
+
+<!-- MOBILE NAV -->
+<nav class="mobile-nav">
+  <div class="mobile-nav-inner">
+    <button class="mobile-nav-item active" onclick="navigate('home')"><span class="m-icon">⬡</span>Home</button>
+    <button class="mobile-nav-item" onclick="navigate('checkin')"><span class="m-icon">✦</span>Check-In</button>
+    <button class="mobile-nav-item" onclick="navigate('history')"><span class="m-icon">◈</span>Journal</button>
+    <button class="mobile-nav-item" onclick="navigate('insights')"><span class="m-icon">◎</span>Insights</button>
+  </div>
+</nav>
+
+<div class="toast" id="toast"><span class="toast-dot"></span><span id="toast-msg"></span></div>
+
+<script>
+// ── Data ──
+const MOODS = { 5:'😄', 4:'🙂', 3:'😐', 2:'😔', 1:'😞' };
+const MOOD_LABELS = { 5:'Amazing', 4:'Good', 3:'Okay', 2:'Low', 1:'Awful' };
+const QUOTES = [
+  { text:"You don't have to be positive all the time. It's perfectly okay to feel sad, angry, annoyed, frustrated.", author:"Lori Deschene" },
+  { text:"Self-care is not self-indulgence — it is self-preservation.", author:"Audre Lorde" },
+  { text:"Mental health is not a destination, but a process. It's about how you drive, not where you're going.", author:"Noam Shpancer" },
+  { text:"There is hope, even when your brain tells you there isn't.", author:"John Green" },
+  { text:"You are allowed to be both a masterpiece and a work in progress simultaneously.", author:"Sophia Bush" },
+  { text:"The greatest glory in living lies not in never falling, but in rising every time we fall.", author:"Nelson Mandela" },
+  { text:"Almost everything will work again if you unplug it for a few minutes, including you.", author:"Anne Lamott" },
+];
+
+let selectedMood = null;
+let moodChartInst = null, energyChartInst = null, tagChartInst = null;
+
+function getEntries() {
+  try { return JSON.parse(localStorage.getItem('mb_entries') || '[]'); }
+  catch { return []; }
+}
+function saveEntries(arr) {
+  localStorage.setItem('mb_entries', JSON.stringify(arr));
+}
+
+// ── Navigation ──
+function navigate(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item, .mobile-nav-item').forEach(n => n.classList.remove('active'));
+
+  const el = document.getElementById('page-' + page);
+  el.classList.add('active');
+
+  document.querySelectorAll('.nav-item, .mobile-nav-item').forEach(n => {
+    if (n.getAttribute('onclick') && n.getAttribute('onclick').includes("'" + page + "'"))
+      n.classList.add('active');
+  });
+
+  if (page === 'history') renderHistory();
+  if (page === 'insights') renderInsights();
+  if (page === 'home') renderHome();
+  if (page === 'checkin') resetCheckin();
+}
+
+// ── Home ──
+function renderHome() {
+  const now = new Date();
+  const h = now.getHours();
+  const greet = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  document.getElementById('greeting').textContent = greet;
+  document.getElementById('today-date').textContent = now.toLocaleDateString('en-US', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+
+  const q = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+  document.getElementById('quote-text').textContent = q.text;
+  document.getElementById('quote-author').textContent = '— ' + q.author;
+
+  const entries = getEntries();
+  document.getElementById('stat-entries').textContent = entries.length;
+  const streak = calcStreak(entries);
+  document.getElementById('stat-streak').textContent = streak;
+  document.getElementById('streak-display').textContent = streak;
+
+  const weekAgo = Date.now() - 7 * 86400000;
+  const weekEntries = entries.filter(e => e.ts >= weekAgo);
+  document.getElementById('stat-avg-mood').textContent = weekEntries.length
+    ? MOODS[Math.round(weekEntries.reduce((s,e)=>s+e.mood,0)/weekEntries.length)]
+    : '—';
+
+  const wrap = document.getElementById('latest-entry-wrap');
+  if (!entries.length) {
+    wrap.innerHTML = `<div class="empty-state"><div class="empty-icon">🌱</div><p>No entries yet. Start your first check-in.</p></div>`;
+  } else {
+    wrap.innerHTML = buildEntryHTML(entries[entries.length - 1], false);
+  }
+}
+
+function calcStreak(entries) {
+  if (!entries.length) return 0;
+  const days = new Set(entries.map(e => new Date(e.ts).toDateString()));
+  let streak = 0, d = new Date();
+  while (days.has(d.toDateString())) { streak++; d.setDate(d.getDate()-1); }
+  return streak;
+}
+
+// ── Check-In ──
+function resetCheckin() {
+  selectedMood = null;
+  document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('selected'));
+  document.querySelectorAll('.tag-chip').forEach(t => t.classList.remove('selected'));
+  document.getElementById('journal-input').value = '';
+  document.getElementById('energy-slider').value = 5;
+  document.getElementById('stress-slider').value = 5;
+  document.getElementById('energy-val').textContent = '5';
+  document.getElementById('stress-val').textContent = '5';
+  document.getElementById('checkin-date').textContent =
+    new Date().toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric', year:'numeric' });
+}
+
+function selectMood(btn) {
+  document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedMood = parseInt(btn.dataset.mood);
+}
+
+function toggleTag(chip) { chip.classList.toggle('selected'); }
+
+function saveEntry() {
+  if (!selectedMood) { showToast('Please select a mood first'); return; }
+  const text    = document.getElementById('journal-input').value.trim();
+  const energy  = parseInt(document.getElementById('energy-slider').value);
+  const stress  = parseInt(document.getElementById('stress-slider').value);
+  const tags    = Array.from(document.querySelectorAll('.tag-chip.selected')).map(c => c.textContent.trim());
+
+  const entry = { id: Date.now(), ts: Date.now(), mood: selectedMood, text, energy, stress, tags };
+  const entries = getEntries();
+  entries.push(entry);
+  saveEntries(entries);
+  showToast('Entry saved ✦');
+  setTimeout(() => navigate('home'), 800);
+}
+
+// ── History ──
+function renderHistory() {
+  const entries = getEntries().slice().reverse();
+  const list = document.getElementById('entry-list');
+  if (!entries.length) {
+    list.innerHTML = `<div class="empty-state"><div class="empty-icon">📖</div><p>Your journal is empty. Begin your first check-in.</p></div>`;
+    return;
+  }
+  list.innerHTML = entries.map(e => buildEntryHTML(e, true)).join('');
+}
+
+function buildEntryHTML(e, showDelete) {
+  const date = new Date(e.ts).toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric', year:'numeric' });
+  const tagsHTML = (e.tags || []).map(t => `<span class="entry-tag-badge">${t}</span>`).join('');
+  return `
+    <div class="entry-card" id="entry-${e.id}">
+      <div class="entry-emoji">${MOODS[e.mood]}</div>
+      <div class="entry-body">
+        <div class="entry-meta">
+          <span class="entry-date">${date}</span>
+          <span class="entry-mood-pill">${MOOD_LABELS[e.mood]}</span>
+          <span class="entry-pill">⚡ ${e.energy}/10</span>
+          <span class="entry-pill">😤 ${e.stress}/10</span>
+        </div>
+        <div class="entry-text">${e.text || '<em style="color:var(--text-3);font-size:15px">No note written.</em>'}</div>
+        ${tagsHTML ? `<div class="entry-tags">${tagsHTML}</div>` : ''}
+      </div>
+      ${showDelete ? `<div class="entry-actions"><button class="btn-ghost" onclick="deleteEntry(${e.id})">✕</button></div>` : ''}
+    </div>`;
+}
+
+function deleteEntry(id) {
+  saveEntries(getEntries().filter(e => e.id !== id));
+  document.getElementById('entry-' + id)?.remove();
+  showToast('Entry removed');
+  if (!document.getElementById('entry-list').children.length) renderHistory();
+}
+
+// ── Insights ──
+function renderInsights() {
+  const entries = getEntries();
+  const labels = [], moods = [], energies = [], stresses = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const ds = d.toDateString();
+    labels.push(d.toLocaleDateString('en-US', { weekday:'short' }));
+    const de = entries.filter(e => new Date(e.ts).toDateString() === ds);
+    if (de.length) {
+      moods.push(+(de.reduce((s,e)=>s+e.mood,0)/de.length).toFixed(2));
+      energies.push(+(de.reduce((s,e)=>s+e.energy,0)/de.length).toFixed(2));
+      stresses.push(+(de.reduce((s,e)=>s+e.stress,0)/de.length).toFixed(2));
+    } else { moods.push(null); energies.push(null); stresses.push(null); }
+  }
+
+  const tagCount = {};
+  entries.forEach(e => (e.tags||[]).forEach(t => tagCount[t] = (tagCount[t]||0)+1));
+  const tagLabels = Object.keys(tagCount);
+  const tagValues = tagLabels.map(t => tagCount[t]);
+
+  const baseOpts = {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { display:false, color:'rgba(255,255,255,0.05)' }, ticks: { color:'#5A5D68', font:{ family:'Jost', size:11 } } },
+      y: { grid: { color:'rgba(255,255,255,0.05)' }, ticks: { color:'#5A5D68', font:{ family:'Jost', size:11 } } }
+    }
+  };
+
+  if (moodChartInst) moodChartInst.destroy();
+  moodChartInst = new Chart(document.getElementById('moodChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        data: moods, borderColor: '#5DBB8A',
+        backgroundColor: 'rgba(93,187,138,0.08)',
+        borderWidth: 2, pointBackgroundColor: '#5DBB8A',
+        pointRadius: 5, pointHoverRadius: 7,
+        tension: 0.45, fill: true, spanGaps: true
+      }]
+    },
+    options: { ...baseOpts, scales: { ...baseOpts.scales, y: { ...baseOpts.scales.y, min:0, max:5 } } }
+  });
+
+  if (energyChartInst) energyChartInst.destroy();
+  energyChartInst = new Chart(document.getElementById('energyChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label:'Energy', data: energies, backgroundColor:'rgba(93,187,138,0.65)', borderRadius:6 },
+        { label:'Stress', data: stresses, backgroundColor:'rgba(155,141,200,0.65)', borderRadius:6 }
+      ]
+    },
+    options: { ...baseOpts, plugins: { legend: { display:true, labels:{ color:'#9A9DA8', font:{ family:'Jost', size:11 } } } }, scales: { ...baseOpts.scales, y: { ...baseOpts.scales.y, min:0, max:10 } } }
+  });
+
+  if (tagChartInst) tagChartInst.destroy();
+  if (tagLabels.length) {
+    tagChartInst = new Chart(document.getElementById('tagChart'), {
+      type: 'doughnut',
+      data: {
+        labels: tagLabels,
+        datasets: [{ data: tagValues, backgroundColor: ['#5DBB8A','#9B8DC8','#C9A96E','#D98B8B','#6EADC9','#8BC9A9','#C96E9B','#A9C96E','#C9A96E','#6E9BC9'], borderWidth:0 }]
+      },
+      options: { responsive:true, maintainAspectRatio:false, cutout:'65%', plugins:{ legend:{ position:'right', labels:{ color:'#9A9DA8', font:{ family:'Jost', size:12 }, padding:16, boxWidth:12 } } } }
+    });
+  } else {
+    document.getElementById('tagChart').parentElement.innerHTML = '<div class="empty-state" style="padding:24px"><div class="empty-icon">🏷️</div><p>No tags used yet</p></div>';
+  }
+}
+
+// ── Toast ──
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  document.getElementById('toast-msg').textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ── Auth ──
+const USERS_KEY = 'mb_users';
+const SESSION_KEY = 'mb_session';
+
+function getUsers() {
+  try { return JSON.parse(localStorage.getItem(USERS_KEY) || '[]'); } catch { return []; }
+}
+function saveUsers(u) { localStorage.setItem(USERS_KEY, JSON.stringify(u)); }
+function getSession() {
+  try { return JSON.parse(localStorage.getItem(SESSION_KEY)); } catch { return null; }
+}
+function saveSession(u) { localStorage.setItem(SESSION_KEY, JSON.stringify(u)); }
+function clearSession() { localStorage.removeItem(SESSION_KEY); }
+
+function showPanel(name) {
+  document.getElementById('auth-login-panel').style.display = name === 'login' ? '' : 'none';
+  document.getElementById('auth-signup-panel').style.display = name === 'signup' ? '' : 'none';
+  document.getElementById('login-error').textContent = '';
+  document.getElementById('signup-error').textContent = '';
+}
+
+function handleLogin() {
+  const email = document.getElementById('login-email').value.trim().toLowerCase();
+  const pass  = document.getElementById('login-password').value;
+  const err   = document.getElementById('login-error');
+
+  if (!email || !pass) { err.textContent = 'Please fill in all fields.'; return; }
+
+  const users = getUsers();
+  const user  = users.find(u => u.email === email && u.password === pass);
+  if (!user) { err.textContent = 'Incorrect email or password.'; return; }
+
+  saveSession(user);
+  mountUser(user);
+}
+
+function handleSignup() {
+  const name  = document.getElementById('signup-name').value.trim();
+  const email = document.getElementById('signup-email').value.trim().toLowerCase();
+  const pass  = document.getElementById('signup-password').value;
+  const err   = document.getElementById('signup-error');
+
+  if (!name || !email || !pass) { err.textContent = 'Please fill in all fields.'; return; }
+  if (pass.length < 6) { err.textContent = 'Password must be at least 6 characters.'; return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err.textContent = 'Please enter a valid email.'; return; }
+
+  const users = getUsers();
+  if (users.find(u => u.email === email)) { err.textContent = 'An account with this email already exists.'; return; }
+
+  const user = { name, email, password: pass };
+  users.push(user);
+  saveUsers(users);
+  saveSession(user);
+  mountUser(user);
+}
+
+function mountUser(user) {
+  // Update sidebar user pill
+  const initials = user.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  document.getElementById('sidebar-avatar').textContent = initials;
+  document.getElementById('sidebar-name').textContent = user.name;
+  document.getElementById('sidebar-email').textContent = user.email;
+
+  // Update greeting
+  document.getElementById('greeting').textContent =
+    (new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening')
+    + ', ' + user.name.split(' ')[0];
+
+  // Show app, hide overlay
+  const overlay = document.getElementById('auth-overlay');
+  overlay.style.transition = 'opacity 0.45s ease, transform 0.45s ease';
+  overlay.style.opacity = '0';
+  overlay.style.transform = 'scale(0.96)';
+  setTimeout(() => {
+    overlay.style.display = 'none';
+    document.body.classList.remove('auth-wall');
+    renderHome();
+  }, 440);
+}
+
+function handleLogout() {
+  clearSession();
+  document.body.classList.add('auth-wall');
+  const overlay = document.getElementById('auth-overlay');
+  overlay.style.display = '';
+  overlay.style.opacity = '';
+  overlay.style.transform = '';
+  showPanel('login');
+  document.getElementById('login-email').value = '';
+  document.getElementById('login-password').value = '';
+}
+
+// ── Init ──
+(function initAuth() {
+  const session = getSession();
+  if (session) {
+    // Already logged in — skip overlay
+    mountUser(session);
+  }
+  // Keyboard submit support
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    if (!document.getElementById('auth-overlay').style.display !== 'none') {
+      const loginVisible = document.getElementById('auth-login-panel').style.display !== 'none';
+      loginVisible ? handleLogin() : handleSignup();
+    }
+  });
+})();
+
+renderHome();
+resetCheckin();
+</script>
+</body>
+</html>
